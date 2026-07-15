@@ -26,7 +26,7 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parent.parent   # the v3_student project root; this file lives one level below, in helpers/
-DEFAULT_DATA_ROOT = Path("/Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data")
+DEFAULT_DATA_ROOT = Path("./domino/DCE_2026/data")
 DEFAULT_DATASET = ROOT / "datasets" / "2026-06-11_13-31-54"
 
 

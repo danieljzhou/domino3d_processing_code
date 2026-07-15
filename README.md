@@ -38,7 +38,7 @@ Copy the example dataset folder and edit `dataset.yaml`:
 
 ```yaml
 name: 2026-06-11_13-31-54
-data_root: /Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data
+data_root: ./domino/DCE_2026/data
 raw_dir: raw
 cam0_serial: "23186676"
 cam1_serial: "22045455"
@@ -54,7 +54,7 @@ frame_range:
   end: 1200
   step: 1
 calibration:
-  intrinsics_file: /Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data/calib/stereo_calibration.npz
+  intrinsics_file: ./domino/DCE_2026/data/calib/stereo_calibration.npz
   chessboard_inner_corners: [7, 4]
   square_mm: 20.0
 bayer: RGGB

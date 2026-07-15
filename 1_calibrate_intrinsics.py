@@ -47,7 +47,7 @@ import cv2
 import glob
 import numpy as np
 
-CALIB = "/Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data/calib"
+CALIB = "./domino/DCE_2026/data/calib"
 
 # Cameras are identified by their USB serial number rather than by the cam0/cam1
 # folder label, because that label is not guaranteed to refer to the same
