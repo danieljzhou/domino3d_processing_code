@@ -1,0 +1,21 @@
+name: 2026-06-11_12-56-13
+data_root: /Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data
+raw_dir: raw
+cam0_serial: "22045455"
+cam1_serial: "23186676"
+n_dominoes: 18
+n_color_classes: 3
+spacing_mm: 15.0
+domino:
+  thickness_mm: 7.5
+  width_mm: 24.0
+  height_mm: 48.0
+frame_range:
+  start: 0
+  end: 1200
+  step: 1
+calibration:
+  intrinsics_file: /Users/aiqizhang/Desktop/Summer_2026/domino/DCE_2026/data/calib/stereo_calibration.npz
+  chessboard_inner_corners: [7, 4]
+  square_mm: 20.0
+bayer: RGGB
