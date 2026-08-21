@@ -1,26 +1,15 @@
 """
 Stage 6 - 6-DOF velocities from the tracked poses.
 
-Differentiates each domino's tracked pose (domino_poses.csv) into:
-
-    3 linear velocity components:  vx, vy, vz = d(COM)/dt    [mm/s]
-    3 angular rate components:     wx, wy, wz = d(rvec)/dt   [deg/s]
-
-where COM is the domino's centre of mass and rvec is its rotation
-vector, both already expressed in the chain frame by the tracker. Real
-frame timing is read from sync_log.csv (recorded at approximately 480
-fps) rather than assumed to be perfectly uniform, and each component is
-smoothed with a robust local regression (LOESS) before being
-differentiated: differencing the raw tracked poses directly is far too
-noisy to plot usefully, since small frame-to-frame tracking error is
-amplified by the derivative. Results are plotted with one line per
-domino, coloured by its position along the chain, so the toppling wave
-is visible as a moving peak passing from domino to domino over time.
+Differentiates each domino's tracked pose (domino_poses.csv) into linear
+velocity (vx, vy, vz, mm/s) and angular rate (wx, wy, wz, deg/s), using
+real frame timing from sync_log.csv and LOESS smoothing to keep the
+derivative from amplifying tracking noise.
 
 Outputs <session>/velocity_6dof.png and <session>/velocity_6dof.csv.
 """
 import os
-os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")  # must precede `import cv2`; see 1_calibrate_intrinsics.py for why
+os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")  # must precede `import cv2`
 
 import csv
 import math
@@ -43,15 +32,7 @@ LOESS_ROBUST_ITERS = 2  # bisquare re-weighting passes (downweights tracking spi
 
 
 def _loess_pass(t, y, h, degree, deriv, rw):
-    """Perform one LOESS pass: a locally weighted polynomial fit at every point, returning its `deriv`-th derivative.
-
-    At each t[i], a local polynomial of the given degree is fit to the
-    `h` nearest points, weighted by a tricube kernel of their distance
-    from t[i] (so nearer points count more) multiplied by the
-    robustness weights `rw` (so points already identified as outliers
-    count less; see loess() below). The requested derivative of that
-    local polynomial, evaluated at t[i], becomes the output there.
-    """
+    """Perform one LOESS pass: a locally weighted polynomial fit at every point, returning its `deriv`-th derivative."""
     n = len(t); out = np.zeros(n); fact = math.factorial(deriv)
     for i in range(n):
         d = np.abs(t - t[i])
@@ -67,18 +48,7 @@ def _loess_pass(t, y, h, degree, deriv, rw):
 
 
 def loess(t, y, deriv=0, frac=LOESS_FRAC, degree=LOESS_DEGREE, robust_iters=LOESS_ROBUST_ITERS):
-    """Robust LOESS: locally weighted polynomial regression, optionally returning a smoothed derivative.
-
-    `deriv=0` returns a smoothed version of `y` itself; `deriv=1`
-    returns its smoothed derivative with respect to `t` (units of y
-    per unit t), evaluated directly from each local polynomial fit
-    rather than by finite-differencing an already-smoothed curve,
-    which would otherwise compound two separate sources of numerical
-    error. `robust_iters` passes of bisquare reweighting downweight
-    points whose residual from the current fit is large, so isolated
-    tracking spikes influence the fit less with each pass, without
-    needing to be identified and removed by hand beforehand.
-    """
+    """Robust LOESS: locally weighted polynomial regression, optionally returning a smoothed derivative (`deriv=1`)."""
     n = len(t)
     h = int(np.clip(np.ceil(frac * n), degree + 2, n))
     rw = np.ones(n)
@@ -90,13 +60,7 @@ def loess(t, y, deriv=0, frac=LOESS_FRAC, degree=LOESS_DEGREE, robust_iters=LOES
 
 
 def frame_times(frames):
-    """Return each frame's timestamp, in seconds, relative to the first frame.
-
-    Real per-frame timestamps are read from camera 0's rows in
-    sync_log.csv when that file is available, which matters because the
-    recording frame rate is not perfectly constant; if sync_log.csv is
-    missing, a constant 480 fps is assumed instead.
-    """
+    """Return each frame's timestamp in seconds, relative to the first frame; falls back to a constant 480 fps."""
     try:
         rows = list(csv.DictReader(open(SESSION + "/sync_log.csv")))
         ts = {int(r["saved_frame_index"]): int(r["camera_timestamp_ns"])
@@ -118,22 +82,7 @@ def load():
 
 
 def main():
-    """Compute and plot every domino's 6-DOF velocity, and write the result to velocity_6dof.csv.
-
-    For each domino, its centre-of-mass trajectory and its
-    rotation-vector components are each smoothed and differentiated
-    with loess() to give linear velocity and angular rate respectively
-    (see the module docstring for units). Angular rate is obtained by
-    directly differentiating the rotation-vector components with the
-    same LOESS procedure used for linear velocity, rather than by
-    first taking frame-to-frame rotation differences and smoothing
-    those afterward: that alternative was tried and rejected, because
-    it made the brief, genuine burst of rotation during the topple
-    look like a short run of outliers against the long, nearly
-    stationary standing and settled phases on either side, causing the
-    robust reweighting in loess() to suppress the very motion of
-    interest.
-    """
+    """Compute and plot every domino's 6-DOF velocity, and write the result to velocity_6dof.csv."""
     by_dom = load()
     dominoes = sorted(by_dom)
     allf = sorted({f for d in by_dom.values() for f, _ in d})
@@ -152,7 +101,9 @@ def main():
         Rs = [cv2.Rodrigues(p[:3].reshape(3, 1))[0] for p in P]
         com = np.array([R @ COM_LOCAL + p[3:] for R, p in zip(Rs, P)])
         v = np.column_stack([loess(td, com[:, j], deriv=1) for j in range(3)])          # linear velocity (mm/s)
-        w = np.column_stack([np.degrees(loess(td, P[:, j], deriv=1)) for j in range(3)])  # angular rate (deg/s); see main() docstring for why rvec is differentiated directly
+        # angular rate (deg/s): differentiate rvec directly rather than smoothing frame-to-frame
+        # rotation diffs, which flattened the topple's real rotation burst as an "outlier"
+        w = np.column_stack([np.degrees(loess(td, P[:, j], deriv=1)) for j in range(3)])
         col = cmap(d / max(dominoes))
         for j in range(3):
             axes[j].plot(td, v[:, j], color=col, lw=1)

@@ -1,29 +1,15 @@
 """
 Stage 5 - Render the tracked poses as a 3D reconstruction.
 
-Turns domino_poses.csv (the per-frame, per-domino 6-DOF poses produced by
-4_track_dominoes.py) into two outputs:
-
-    reconstruction_3d.csv  per frame and domino, the centre-of-mass
-                            position (x, y, z) and the tilt, yaw, pitch,
-                            and roll angles of its orientation.
-    reconstruction_3d.mp4  the chain rendered as solid 3D boxes, viewed
-                            from a novel viewpoint that neither camera
-                            had. This is deliberate: a view no camera
-                            recorded is direct visual evidence that the
-                            reconstruction is genuinely three-dimensional,
-                            rather than, for example, one camera's own
-                            footage with an overlay drawn on top.
-
-No triangulation happens here. By this stage, 4_track_dominoes.py has
-already fused both camera views into a single, full 6-DOF pose per domino
-per frame, expressed in the chain's world frame (x along the chain, y
-across the track depth, z upward); this script only needs to realise
-those poses geometrically, as solid boxes painted back-to-front, from a
-chosen viewing angle.
+Reads domino_poses.csv (per-frame, per-domino 6-DOF poses from
+4_track_dominoes.py) and writes:
+    reconstruction_3d.csv  per-frame COM position and tilt/yaw/pitch/roll.
+    reconstruction_3d.mp4  the chain rendered as solid 3D boxes from a
+                            novel viewpoint, as visual proof the result
+                            is genuinely 3D and not a single-camera overlay.
 """
 import os
-os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")  # must precede `import cv2`; see 1_calibrate_intrinsics.py for why
+os.environ.setdefault("OPENCV_OPENCL_RUNTIME", "disabled")  # must precede `import cv2`
 
 import csv
 import numpy as np
@@ -43,11 +29,7 @@ PALETTE = [(80, 200, 120), (60, 180, 250), (200, 120, 220)]  # cycles per domino
 
 
 def load_poses():
-    """Load domino_poses.csv into {frame: {domino: pose}}, plus the sorted list of frames present.
-
-    Each pose is a length-6 array: a rotation vector (3 components)
-    followed by a translation (3 components), both in the chain frame.
-    """
+    """Load domino_poses.csv into {frame: {domino: pose}} (pose = rvec + translation), plus sorted frame list."""
     rows = [r for r in csv.reader(open(POSES)) if r and r[0] != "frame"]
     data = {}
     for r in rows:
@@ -57,23 +39,13 @@ def load_poses():
 
 
 def pose_corners(p):
-    """Return a domino's eight box corners and rotation matrix in the chain frame, at pose `p`.
-
-    Applies the pose's rotation and translation to the domino's fixed
-    local-frame corners (LOCAL, from helpers.geometry).
-    """
+    """Return a domino's eight box corners and rotation matrix in the chain frame, at pose `p`."""
     R = cv2.Rodrigues(p[:3].reshape(3, 1))[0]
     return (LOCAL @ R.T) + p[3:], R
 
 
 def view_R(az_deg, el_deg):
-    """Return the rotation matrix for a rendering viewpoint at the given azimuth and elevation.
-
-    Composes a rotation about the vertical (z) axis by `az_deg` with a
-    rotation about the horizontal (x) axis by `el_deg`. Used by proj()
-    in main() to choose the rendering viewpoint independently of either
-    recording camera's actual pose.
-    """
+    """Return the rotation matrix for a rendering viewpoint at the given azimuth and elevation."""
     az, el = np.radians(az_deg), np.radians(el_deg)
     Rz = np.array([[np.cos(az), -np.sin(az), 0], [np.sin(az), np.cos(az), 0], [0, 0, 1]])
     Rx = np.array([[1, 0, 0], [0, np.cos(el), -np.sin(el)], [0, np.sin(el), np.cos(el)]])
@@ -81,22 +53,12 @@ def view_R(az_deg, el_deg):
 
 
 def main(az=35, el=22, size=(1000, 640), fps=30):
-    """Render the tracked poses to a novel-viewpoint 3D video, and write the per-frame reconstruction table.
-
-    `az` and `el` set the azimuth and elevation of the rendering
-    viewpoint, in degrees; the defaults were chosen to give a clear
-    view of the falling chain without foreshortening it too severely.
-    Every domino's faces are collected each frame and painted
-    back-to-front by projected depth (the painter's algorithm), which
-    is sufficient here since domino boxes are convex and only mutual
-    occlusion between dominoes, not self-occlusion, needs resolving.
-    """
+    """Render the tracked poses to a novel-viewpoint 3D video, and write the per-frame reconstruction table."""
     data, frames = load_poses()
     dominoes = sorted({d for f in data.values() for d in f})
     center = np.array([(N - 1) * S / 2, W / 2, H / 2], float)
     Rv = view_R(az, el)
-    # Choose a scale and screen offset that fit the whole chain within the canvas,
-    # regardless of the number of dominoes or the spacing between them.
+    # scale/offset to fit the whole chain within the canvas
     span = max((N - 1) * S, H) * 1.2
     scale = min(size) / span * 0.9
     off = np.array([size[0] / 2, size[1] * 0.62])
@@ -115,8 +77,7 @@ def main(az=35, el=22, size=(1000, 640), fps=30):
         for gx in np.linspace(-20, (N - 1) * S + 20, 12):
             g = np.array([[gx, -10, 0], [gx, W + 20, 0]]); s, _ = proj(g)
             cv2.line(canvas, tuple(s[0].astype(int)), tuple(s[1].astype(int)), (60, 60, 60), 1)
-        # Collect every domino's faces for this frame; they are all painted together,
-        # back-to-front by projected depth, once every domino has been collected.
+        # collect every domino's faces, painted back-to-front by depth once all are gathered
         facelist = []
         for d in dominoes:
             if d not in data[f]:

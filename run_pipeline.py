@@ -1,18 +1,11 @@
 """
 Driver for the domino 3D processing pipeline.
 
-Runs stages 3 through 6 in order (scene extrinsics, tracking,
-reconstruction, velocity), each as its own subprocess, checking after
-each stage that the file it was supposed to produce actually exists
-before moving on to the next. Stages 1 and 2 (intrinsic calibration and
-frame-zero corner labeling) are not run automatically here, since the
-first is a one-time setup step and the second requires manual
-interaction; if either has not been completed yet, this script prints
-the exact command needed and stops, rather than letting a later stage
-fail on a missing input.
-
-Each stage is a numbered script (1_ through 6_) run as its own process,
-so the pipeline order is simply the file listing; see README.md.
+Runs stages 3-6 (extrinsics, tracking, reconstruction, velocity) in order,
+each as its own subprocess, checking its expected output file exists
+before moving on. Stages 1-2 (intrinsic calibration, frame-zero corner
+labeling) require manual setup and are not run automatically; if missing,
+this prints the command to run and stops.
 
 Typical use:
 
@@ -36,13 +29,7 @@ def log(message):
 
 
 def has_frame0_corners(sess):
-    """Return whether this trial already has frame-zero corner labels recorded.
-
-    Checks keyframes.py (written by 2_click_scene_landmarks.py) for any
-    row at the dataset's first configured frame, falling back to the
-    presence of the legacy scene_landmarks.py for older datasets that
-    predate the corner-clicking tool.
-    """
+    """Return whether this trial already has frame-zero corner labels, in keyframes.py or legacy scene_landmarks.py."""
     kf = os.path.join(sess, "keyframes.py")
     if os.path.exists(kf):
         try:
@@ -57,12 +44,7 @@ def has_frame0_corners(sess):
 
 
 def require_file(path, message, command=None):
-    """Return whether `path` exists; if not, print `message` and, if given, the command that would create it.
-
-    Used between pipeline stages so a missing prerequisite is reported
-    with an actionable next step, instead of letting the following
-    stage fail on a missing input file with a less informative error.
-    """
+    """Return whether `path` exists; if not, print `message` and, if given, the command that would create it."""
     if os.path.exists(path):
         return True
     print(message)
@@ -73,34 +55,14 @@ def require_file(path, message, command=None):
 
 
 def run_stage(script, dataset_args):
-    """Run one numbered stage script as its own subprocess.
-
-    Running each stage as a subprocess, rather than importing it as a
-    module, is what allows the stage scripts to be named with a
-    leading digit (1_calibrate_intrinsics.py, and so on): Python's
-    `import` statement cannot import a module whose name is not a
-    valid identifier, but running a file as a script has no such
-    restriction. Raises SystemExit if the stage exits with a non-zero
-    status, which stops the whole pipeline rather than letting a later
-    stage run on top of a failed one.
-    """
+    """Run one numbered stage script as its own subprocess (not imported, since its name starts with a digit); raises on failure."""
     result = subprocess.run([sys.executable, os.path.join(HERE, script), *dataset_args])
     if result.returncode != 0:
         raise SystemExit(f"{script} failed (exit {result.returncode})")
 
 
 def main(argv=None):
-    """Run every pipeline stage for one dataset, in order, stopping at the first missing prerequisite.
-
-    Stages 1 (intrinsic calibration) and 2 (frame-zero corner labeling)
-    must already be complete; if not, this prints the exact command to
-    run and returns a non-zero exit code without attempting any later
-    stage. Stages 3 through 6 are then run in order via run_stage(),
-    each checked to have produced its expected output file before the
-    next one starts. `--skip-plots` runs the 3D reconstruction but
-    omits the velocity plot, for when only the reconstruction video is
-    needed.
-    """
+    """Run every pipeline stage for one dataset, in order, stopping at the first missing prerequisite."""
     parser = argparse.ArgumentParser(description="Run the 3D domino student processing pipeline.")
     parser.add_argument("--dataset", default=None, help="Dataset folder containing dataset.yaml.")
     parser.add_argument("--skip-plots", action="store_true", help="Run reconstruction but skip the velocity plot.")

@@ -1,21 +1,10 @@
 """
 Dataset configuration for the domino 3D reconstruction pipeline.
 
-Every stage script in this pipeline is parameterized by a single dataset
-folder, identified by a dataset.yaml file. That file records everything
-specific to one experimental trial: the location of the raw frames, the
-camera serial numbers, the domino geometry, the frame range to be
-processed, and the path to the intrinsic calibration file. A stage script
-is invoked as, for example,
-
-    python 4_track_dominoes.py --dataset datasets/2026-06-11_13-31-54
-
-which loads the corresponding datasets/2026-06-11_13-31-54/dataset.yaml
-and exposes its contents as the module-level constants defined in
-set_dataset() below, such as DATA_ROOT, ACTIVE, SPACING_MM, and
-N_DOMINOES. Because every stage reads its configuration through this
-module, processing a new trial never requires editing the Python source;
-only the dataset folder changes.
+Each stage script is parameterized by a --dataset folder containing a
+dataset.yaml (raw-frame location, camera serials, domino geometry, frame
+range, intrinsics path). set_dataset() loads that file and exposes its
+contents as module-level constants (DATA_ROOT, ACTIVE, SPACING_MM, N_DOMINOES, etc.).
 """
 from __future__ import annotations
 
@@ -25,20 +14,13 @@ from pathlib import Path
 import numpy as np
 
 
-ROOT = Path(__file__).resolve().parent.parent   # the v3_student project root; this file lives one level below, in helpers/
+ROOT = Path(__file__).resolve().parent.parent   # project root (this file lives in helpers/)
 DEFAULT_DATA_ROOT = Path("./domino/DCE_2026/data")
 DEFAULT_DATASET = ROOT / "datasets" / "2026-06-11_13-31-54"
 
 
 def _parse_scalar(value):
-    """Convert a single raw YAML scalar (as text) to the corresponding Python type.
-
-    Tried in order: a quoted string or bracketed list, evaluated with
-    ast.literal_eval; a boolean literal ("true"/"false", case-insensitive);
-    an integer; a float. Anything that matches none of these is returned as
-    a plain string. This function is reached only by the fallback parser in
-    _read_simple_yaml() below, and never when PyYAML is installed.
-    """
+    """Convert a raw YAML scalar (as text) to its Python type (string, bool, int, or float)."""
     value = value.strip()
     if not value:
         return ""
@@ -60,17 +42,7 @@ def _parse_scalar(value):
 
 
 def _read_simple_yaml(path):
-    """Parse a dataset.yaml file into a nested dictionary.
-
-    If the PyYAML package is installed, it is used directly and the parser
-    below is never reached. This fallback exists so that the pipeline has
-    no hard dependency on PyYAML: it supports exactly the subset of YAML
-    used by this project's dataset files, namely flat key: value pairs and
-    one level of nested mapping (a key: line with no value, followed by
-    further-indented lines belonging to it). It does not support list
-    syntax, multi-line strings, or anchors, and dataset.yaml files should
-    be written accordingly if PyYAML is not available in the environment.
-    """
+    """Parse a dataset.yaml file into a nested dict; uses PyYAML if installed, else a minimal fallback parser."""
     try:
         import yaml
         with open(path, "r") as f:
@@ -100,11 +72,7 @@ def _read_simple_yaml(path):
 
 
 def _dataset_yaml(dataset):
-    """Resolve a --dataset argument to the path of its dataset.yaml file.
-
-    Accepts either the dataset.yaml file itself or the dataset folder that
-    contains it.
-    """
+    """Resolve a --dataset argument (the yaml file or its containing folder) to the dataset.yaml path."""
     path = Path(dataset).expanduser()
     if path.is_file():
         return path.resolve()
@@ -112,21 +80,7 @@ def _dataset_yaml(dataset):
 
 
 def load_dataset(dataset=None):
-    """Load one trial's dataset.yaml and resolve its paths.
-
-    `dataset` may be a dataset folder, a path to a dataset.yaml file
-    directly, or omitted, in which case the DOMINO_DATASET environment
-    variable is consulted and, failing that, DEFAULT_DATASET is used.
-    Relative paths recorded in the YAML file (data_root, raw_dir, the
-    intrinsics file) are resolved against the dataset folder itself rather
-    than the current working directory, so a dataset folder can be moved
-    or copied without editing dataset.yaml, provided its internal paths
-    remain relative.
-
-    Returns the raw parsed dictionary together with the resolved dataset
-    directory, trial name, data root, raw-frame directory, and intrinsic
-    calibration file path.
-    """
+    """Load one trial's dataset.yaml (or DOMINO_DATASET/DEFAULT_DATASET) and return (data, dataset_dir, name, data_root, raw_dir, intrinsics)."""
     dataset = dataset or os.environ.get("DOMINO_DATASET") or DEFAULT_DATASET
     yaml_path = _dataset_yaml(dataset)
     if not yaml_path.exists():
@@ -145,14 +99,7 @@ def load_dataset(dataset=None):
 
 
 def set_dataset(dataset=None):
-    """Load a dataset and publish its fields as module-level constants.
-
-    This is the single entry point that every stage script calls, either
-    directly or through script_args.apply_dataset_arg(), before doing any
-    work. It is also called once with no arguments at import time, at the
-    bottom of this file, so that a script invoked without --dataset still
-    has DEFAULT_DATASET loaded and every constant below defined.
-    """
+    """Load a dataset and publish its fields as module-level constants; called once at import time with no args."""
     global DATASET_CONFIG, DATASET_DIR, DATA_ROOT, ACTIVE, RAW_DIR, INTRINSICS_NPZ
     global DATASETS, BAYER, CHESSBOARD, SQUARE_MM, SPACING_MM, THICK_MM, WIDTH_MM
     global HEIGHT_MM, N_DOMINOES, MASS_G, N_COLOR_CLASSES, FRAME_LO, FRAME_HI
@@ -195,14 +142,8 @@ def set_dataset(dataset=None):
     return DATASET_CONFIG
 
 
-# -----------------------------------------------------------------------------
-# The constants below were tuning parameters for earlier tracking prototypes
-# (chamfer-distance pose refinement, corner-ownership weighting, color-class
-# re-fitting) that were superseded by the KLT-based tracker in
-# 4_track_dominoes.py, which defines and tunes its own parameters locally.
-# None of the names below are read by any script in this pipeline; they are
-# kept only as a record of what was tried and may be deleted without effect.
-# -----------------------------------------------------------------------------
+# Leftover tuning params from earlier tracking prototypes, superseded by the
+# KLT-based tracker in 4_track_dominoes.py. Unused; safe to delete.
 CHAMFER_CAP = 20.0
 W_PIVOT = 5.0
 W_ROT_TEMP = 50.0
@@ -224,26 +165,14 @@ RUN_TRACKING = True
 
 
 def session_dir(name=None):
-    """Return the trial's session directory, the parent of its raw-frame folder.
-
-    Every derived pipeline output (keyframes.py, scene_extrinsics.npz,
-    domino_poses.csv, the rendered videos, and the plots) is written here.
-    If `name` names a dataset other than the one currently loaded, its
-    session directory is instead looked up directly under DATA_ROOT.
-    """
+    """Return the trial's session directory (parent of its raw-frame folder), where all pipeline outputs are written."""
     if name is not None and name != ACTIVE:
         return os.path.join(DATA_ROOT, name)
     return os.path.dirname(RAW_DIR)
 
 
 def cams(name=None):
-    """Return the two camera identifiers as (("cam0", serial0), ("cam1", serial1)).
-
-    Each identifier pairs a fixed label with the physical camera's USB
-    serial number, so raw frames and calibration entries can be located by
-    serial number even if the cameras are later reconnected to different
-    USB ports or a different computer.
-    """
+    """Return the two camera identifiers as (("cam0", serial0), ("cam1", serial1))."""
     cfg = DATASETS[name or ACTIVE]
     return ("cam0", cfg["cam0"]), ("cam1", cfg["cam1"])
 
@@ -254,12 +183,7 @@ def n_colors(name=None):
 
 
 def intrinsics_by_serial():
-    """Load the intrinsic calibration file and index it by camera serial number.
-
-    Returns a dictionary mapping each camera's serial number to its (K, D)
-    pair, the 3x3 intrinsic matrix and lens-distortion coefficients
-    produced by 1_calibrate_intrinsics.py.
-    """
+    """Load the intrinsic calibration file; return {serial: (K, D)} for each camera."""
     c = np.load(INTRINSICS_NPZ, allow_pickle=True)
     s0 = str(c["serial0"]) if "serial0" in c else "22045455"
     s1 = str(c["serial1"]) if "serial1" in c else "23186676"
