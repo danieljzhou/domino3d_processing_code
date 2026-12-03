@@ -1,0 +1,23 @@
+name: 3x
+data_root: C:\Users\opdan\PycharmProjects\PHY424\domino\data
+raw_dir: raw
+cam0_serial: "22045455"
+cam1_serial: "23186676"
+n_dominoes: 10
+n_color_classes: 3
+spacing_mm: 31.3
+domino:
+  thickness_mm: 7.58
+  width_mm: 24.02
+  height_mm: 47.97
+frame_range:
+  start: 780
+  end: 960
+  step: 1
+calibration:
+  intrinsics_file: ./stereo_calibration.npz
+  chessboard_inner_corners: [7, 4]
+  square_mm: 20.0
+bayer: RGGB
+
+
