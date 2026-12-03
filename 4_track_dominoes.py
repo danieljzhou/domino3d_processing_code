@@ -360,6 +360,7 @@ def apply_final_anchor(poses, tri, cams):
             continue
         Pf = pose_from_pc(fpc[i], tri, cams, poses[i][Tf])
         if Pf is None:
+            print("PF IS NONE")
             continue
         Pfwd = poses[i][Tf]
         Rf, _ = cv2.Rodrigues(Pf[:3].reshape(3, 1)); Rw, _ = cv2.Rodrigues(Pfwd[:3].reshape(3, 1))
@@ -457,7 +458,6 @@ def run():
         prev_img = img
         if t % 100 == 0:
             print(f"  f{t}")
-
     poses = apply_final_anchor(poses, tri, cams)         # no-op unless final-frame labels exist
     write_csv(poses)
     render(poses, cams)

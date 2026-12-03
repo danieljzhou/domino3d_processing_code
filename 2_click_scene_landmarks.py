@@ -42,7 +42,7 @@ apply_dataset_arg(cfg)
 
 CAMS = list(cfg.cams())
 N = cfg.N_DOMINOES
-ZOOM = 5                      # display magnification factor, for precise clicking
+ZOOM = 10                      # display magnification factor, for precise clicking
 DISP_W, DISP_H = 1280, 760   # on-screen viewport size (view pans within the magnified image)
 PAN_MARGIN = 70               # screen-pixel distance from window edge that triggers auto-scroll
 PAN_STEP = 35                 # scroll speed in magnified-image pixels per frame

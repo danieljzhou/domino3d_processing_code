@@ -18,7 +18,7 @@ import cv2
 import glob
 import numpy as np
 
-CALIB = "./domino/DCE_2026/data/calib"
+CALIB = "C:/Users/opdan/PycharmProjects/PHY424/domino/data/calib"
 
 # Cameras are identified by USB serial number, not the cam0/cam1 folder label,
 # since that label isn't guaranteed to match the same physical camera across sessions.
@@ -26,7 +26,8 @@ SERIAL0 = "22045455"   # experiment cam0
 SERIAL1 = "23186676"   # experiment cam1
 
 # Calibration sessions to pool corner detections from.
-SESSIONS = ["2026-06-04_11-46-30", "2026-06-04_11-47-52", "2026-06-04_12-10-53"]
+SESSIONS = ["2026-11-20_11-58-41", "2026-11-20_12-09-24", "2026-11-20_12-10-56",
+            "2026-11-20_12-13-33", "2026-11-20_12-14-48"]
 
 CHESSBOARD = (7, 4)      # number of inner corners; the physical board has 8x5 squares
 SQUARE = 20.0            # edge length of one checkerboard square, in millimetres

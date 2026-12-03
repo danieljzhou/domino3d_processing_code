@@ -25,7 +25,7 @@ apply_dataset_arg(dc)
 DATA = dc.RAW_DIR
 OUT_NPZ = dc.session_dir() + "/scene_extrinsics.npz"
 CAM0, CAM1 = dc.cams()        # (label, serial) per camera; matched by serial, not USB order
-FRAME = 0
+FRAME = 780
 
 from helpers.geometry import S, T, W, H, BOX_EDGES, CORNERS, box_corners, landmark_3d, model_edge_points
 
